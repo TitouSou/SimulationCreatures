@@ -23,13 +23,13 @@ public class Main extends Application {
         Game.nodes.add(new Node(150, 150));
         Game.nodes.add(new Node(100, 50, 0.5, 0.2));
         Game.nodes.add(new Node(50, 0));
-        Game.nodes.add(new Node(0, 0, -0.1, 1.2));
+        Game.nodes.add(new Node(0, 0, 0.3, 1.2));
         Game.nodes.add(new Node(0, 100));
 
         Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(1), 60));
-        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(3), 120));
+        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(3), 50));
         Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(4), 100));
-        Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(1), 40));
+        Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(1), 80));
         Game.links.add(new Link(Game.nodes.get(3), Game.nodes.get(4), 50));
 
         // Drag caméra
@@ -73,7 +73,16 @@ public class Main extends Application {
                     n.addSpeed();
                     Node screen = Camera.convert(n.getX(), n.getY());
 
-                    double worldSize = 25;              // taille "réelle" dans le monde
+                    double worldSize = 25;
+                    double radius = worldSize / 2;
+
+                    // collisions entre tous les nodes
+                    for (int i = 0; i < Game.nodes.size(); i++) {
+                        for (int j = i + 1; j < Game.nodes.size(); j++) {
+                            Game.nodes.get(i).collide(Game.nodes.get(j), radius);
+                        }
+                    }
+
                     double size = worldSize * Camera.zoom; // taille en pixels écran
 
                     gc.fillOval(screen.getX() - size / 2, screen.getY() - size / 2, size, size);

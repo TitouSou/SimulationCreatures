@@ -26,6 +26,29 @@ public class Node {
         this.y += this.vy;
     }
 
+    public void collide(Node other, double radius) {
+        double dx = other.x - this.x;
+        double dy = other.y - this.y;
+
+        double dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist == 0) return;
+
+        double minDist = radius * 2;
+
+        if (dist < minDist) {
+            double diff = (minDist - dist) / dist;
+
+            double offsetX = dx * diff * 0.5;
+            double offsetY = dy * diff * 0.5;
+
+            this.x -= offsetX;
+            this.y -= offsetY;
+
+            other.x += offsetX;
+            other.y += offsetY;
+        }
+    }
+
     public void setVx(double vx) { this.vx = vx; }
     public void setVy(double vy) { this.vy = vy; }
     public void setX(double x) { this.x = x; }
