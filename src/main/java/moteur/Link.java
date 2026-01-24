@@ -15,6 +15,16 @@ public class Link {
         this.length = Math.sqrt(x * x + y * y);
     }
 
+    public Link(Node node1, Node node2) {
+        this.node1 = node1;
+        this.node2 = node2;
+        this.wantedLength = 100;
+        double x = Math.abs(node1.getX() - node2.getX());
+        double y = Math.abs(node1.getY() - node2.getY());
+        this.length = Math.sqrt(x * x + y * y);
+        correctLength();
+    }
+
     public void correctLength() {
         double dx = node2.getX() - node1.getX();
         double dy = node2.getY() - node1.getY();

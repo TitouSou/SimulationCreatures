@@ -21,16 +21,15 @@ public class Main extends Application {
 
         // Exemple : ajouter quelques nodes
         Game.nodes.add(new Node(150, 150));
-        Game.nodes.add(new Node(100, 50, 0.5, 0.2));
+        Game.nodes.add(new Node(100, 50));
         Game.nodes.add(new Node(50, 0));
-        Game.nodes.add(new Node(0, 0, 0.3, 1.2));
+        Game.nodes.add(new Node(0, 0));
         Game.nodes.add(new Node(0, 100));
 
-        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(1), 60));
-        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(3), 50));
-        Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(4), 100));
-        Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(1), 80));
-        Game.links.add(new Link(Game.nodes.get(3), Game.nodes.get(4), 50));
+        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(1)));
+        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(3)));
+        Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(4)));
+        Game.links.add(new Link(Game.nodes.get(3), Game.nodes.get(4)));
 
         // Drag caméra
         canvas.setOnMousePressed(e -> {
