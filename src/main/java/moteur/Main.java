@@ -22,8 +22,15 @@ public class Main extends Application {
         // Exemple : ajouter quelques nodes
         Game.nodes.add(new Node(150, 150));
         Game.nodes.add(new Node(100, 50, 0.5, 0.2));
+        Game.nodes.add(new Node(50, 0));
+        Game.nodes.add(new Node(0, 0, -0.1, 1.2));
+        Game.nodes.add(new Node(0, 100));
 
         Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(1), 60));
+        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(3), 120));
+        Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(4), 100));
+        Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(1), 40));
+        Game.links.add(new Link(Game.nodes.get(3), Game.nodes.get(4), 50));
 
         // Drag caméra
         canvas.setOnMousePressed(e -> {
@@ -51,6 +58,17 @@ public class Main extends Application {
             public void handle(long now) {
                 gc.clearRect(0, 0, Game.width, Game.height);
                 gc.setFill(Color.RED);
+
+                for (Link l : Game.links) {
+                    double worldSize = 10;
+                    double size = worldSize * Camera.zoom;
+                    gc.setLineWidth(size);
+                    l.correctLength();
+                    Node node1 = Camera.convert(l.getNode1().getX(), l.getNode1().getY());
+                    Node node2 = Camera.convert(l.getNode2().getX(), l.getNode2().getY());
+                    gc.strokeLine(node1.getX(),  node1.getY(), node2.getX(), node2.getY());
+                }
+
                 for (Node n : Game.nodes) {
                     n.addSpeed();
                     Node screen = Camera.convert(n.getX(), n.getY());
@@ -62,15 +80,7 @@ public class Main extends Application {
 
                 }
 
-                for (Link l : Game.links) {
-                    double worldSize = 10;
-                    double size = worldSize * Camera.zoom;
-                    gc.setLineWidth(size);
-                    l.correctLength();
-                    Node node1 = Camera.convert(l.getNode1().getX(), l.getNode1().getY());
-                    Node node2 = Camera.convert(l.getNode2().getX(), l.getNode2().getY());
-                    gc.strokeLine(node1.getX(),  node1.getY(), node2.getX(), node2.getY());
-                }
+
 
 
             }
