@@ -20,8 +20,10 @@ public class Main extends Application {
         GraphicsContext gc = canvas.getGraphicsContext2D();
 
         // Exemple : ajouter quelques nodes
-        Game.nodes.add(new Node(0, 0));
+        Game.nodes.add(new Node(150, 150));
         Game.nodes.add(new Node(100, 50, 0.5, 0.2));
+
+        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(1), 60));
 
         // Drag caméra
         canvas.setOnMousePressed(e -> {
@@ -58,6 +60,16 @@ public class Main extends Application {
 
                     gc.fillOval(screen.getX() - size / 2, screen.getY() - size / 2, size, size);
 
+                }
+
+                for (Link l : Game.links) {
+                    double worldSize = 10;
+                    double size = worldSize * Camera.zoom;
+                    gc.setLineWidth(size);
+                    l.correctLength();
+                    Node node1 = Camera.convert(l.getNode1().getX(), l.getNode1().getY());
+                    Node node2 = Camera.convert(l.getNode2().getX(), l.getNode2().getY());
+                    gc.strokeLine(node1.getX(),  node1.getY(), node2.getX(), node2.getY());
                 }
 
 

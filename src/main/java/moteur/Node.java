@@ -26,4 +26,9 @@ public class Node {
         this.y += this.vy;
     }
 
+    public void setVx(double vx) { this.vx = vx; }
+    public void setVy(double vy) { this.vy = vy; }
+    public void setX(double x) { this.x = x; }
+    public void setY(double y) { this.y = y; }
+
 }
