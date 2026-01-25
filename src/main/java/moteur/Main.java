@@ -1,5 +1,7 @@
 package moteur;
 
+import creature.Creature;
+import creature.Position;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
@@ -10,6 +12,8 @@ import javafx.scene.paint.Paint;
 import javafx.stage.Stage;
 import javafx.animation.AnimationTimer;
 
+import java.util.ArrayList;
+
 public class Main extends Application {
 
     private double lastX, lastY;
@@ -18,18 +22,34 @@ public class Main extends Application {
     public void start(Stage stage) {
         Canvas canvas = new Canvas(Game.width, Game.height);
         GraphicsContext gc = canvas.getGraphicsContext2D();
+        final long[] timeStart = {System.currentTimeMillis()};
 
-        // Exemple : ajouter quelques nodes
-        Game.nodes.add(new Node(150, 150));
-        Game.nodes.add(new Node(100, 50));
-        Game.nodes.add(new Node(50, 0));
-        Game.nodes.add(new Node(0, 0));
-        Game.nodes.add(new Node(0, 100));
+        // Créature : nodes de base
+        ArrayList<Node> creatureNodes = new ArrayList<>();
+        creatureNodes.add(new Node(0, 40));    // racine
+        creatureNodes.add(new Node(-45, 0));
+        creatureNodes.add(new Node(45, 0));
 
-        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(1)));
-        Game.links.add(new Link(Game.nodes.get(0), Game.nodes.get(3)));
-        Game.links.add(new Link(Game.nodes.get(2), Game.nodes.get(4)));
-        Game.links.add(new Link(Game.nodes.get(3), Game.nodes.get(4)));
+        ArrayList<Link> creatureLinks = new ArrayList<>();
+        creatureLinks.add(new Link(creatureNodes.get(0), creatureNodes.get(1)));
+        creatureLinks.add(new Link(creatureNodes.get(0), creatureNodes.get(2)));
+
+        // Pose 1 : forme actuelle
+        Position position1 = new Position(creatureNodes);
+
+        // Pose 2 : autre forme (par ex. bras vers le haut)
+        ArrayList<Node> pose2Nodes = new ArrayList<>();
+        pose2Nodes.add(new Node(0, 40));    // racine même place
+        pose2Nodes.add(new Node(-30, -30));
+        pose2Nodes.add(new Node(30, -30));
+        Position position2 = new Position(pose2Nodes);
+
+        ArrayList<Position> positions = new ArrayList<>();
+        positions.add(position1);
+        positions.add(position2);
+
+        Creature creature = new Creature(creatureNodes, creatureLinks, 2000, positions);
+        Game.creatures.add(creature);
 
         // Drag caméra
         canvas.setOnMousePressed(e -> {
@@ -53,41 +73,64 @@ public class Main extends Application {
 
         // Boucle de rendu
         new AnimationTimer() {
+            long lastTime = System.nanoTime();
             @Override
             public void handle(long now) {
                 gc.clearRect(0, 0, Game.width, Game.height);
                 gc.setFill(Color.RED);
 
-                for (Link l : Game.links) {
-                    double worldSize = 10;
-                    double size = worldSize * Camera.zoom;
-                    gc.setLineWidth(size);
-                    l.correctLength();
-                    Node node1 = Camera.convert(l.getNode1().getX(), l.getNode1().getY());
-                    Node node2 = Camera.convert(l.getNode2().getX(), l.getNode2().getY());
-                    gc.strokeLine(node1.getX(),  node1.getY(), node2.getX(), node2.getY());
-                }
+                double dt = (now - lastTime) / 1_000_000_000.0;
+                lastTime = now;
 
-                for (Node n : Game.nodes) {
-                    n.addSpeed();
-                    Node screen = Camera.convert(n.getX(), n.getY());
+                for (Creature creature : Game.creatures) {
 
-                    double worldSize = 25;
-                    double radius = worldSize / 2;
+                    // Changer de pose quand le timer est écoulé
+                    if (System.currentTimeMillis() - timeStart[0] > creature.timer) {
+                        creature.nextPosition();
+                        timeStart[0] = System.currentTimeMillis();
+                    }
 
-                    // collisions entre tous les nodes
-                    for (int i = 0; i < Game.nodes.size(); i++) {
-                        for (int j = i + 1; j < Game.nodes.size(); j++) {
-                            Game.nodes.get(i).collide(Game.nodes.get(j), radius);
+                    // muscles vers la pose
+                    creature.updateToTarget(dt);
+
+                    // Mise à jour des vitesses
+                    for (Node n : creature.nodes) {
+                        n.addSpeed();
+                    }
+
+                    // Corrige l'erreur des distances des links
+                    for (int k = 0; k < 3; k++) {
+                        for (Link l : creature.links) {
+                            l.correctLength();
                         }
                     }
 
-                    double size = worldSize * Camera.zoom; // taille en pixels écran
+                    // collisions entre nodes de la créature
+                    double worldSize = 25;
+                    double radius = worldSize / 2;
+                    for (int i = 0; i < creature.nodes.size(); i++) {
+                        for (int j = i + 1; j < creature.nodes.size(); j++) {
+                            creature.nodes.get(i).collide(creature.nodes.get(j), radius);
+                        }
+                    }
 
-                    gc.fillOval(screen.getX() - size / 2, screen.getY() - size / 2, size, size);
+                    // Affiche les links
+                    double LinkWorldSize = 10;
+                    double linkSize = LinkWorldSize * Camera.zoom;
+                    gc.setLineWidth(linkSize);
+                    for (Link l : creature.links) {
+                        Node node1 = Camera.convert(l.getNode1().getX(), l.getNode1().getY());
+                        Node node2 = Camera.convert(l.getNode2().getX(), l.getNode2().getY());
+                        gc.strokeLine(node1.getX(), node1.getY(), node2.getX(), node2.getY());
+                    }
 
+                    // Affiche les nodes
+                    for (Node n : creature.nodes) {
+                        Node screen = Camera.convert(n.getX(), n.getY());
+                        double size = worldSize * Camera.zoom; // taille en pixels écran
+                        gc.fillOval(screen.getX() - size / 2, screen.getY() - size / 2, size, size);
+                    }
                 }
-
 
 
 
