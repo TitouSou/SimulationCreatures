@@ -1,6 +1,8 @@
 package moteur;
 
 import creature.Creature;
+import creature.Link;
+import creature.Node;
 import creature.Position;
 import javafx.application.Application;
 import javafx.scene.Scene;
@@ -8,7 +10,6 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
-import javafx.scene.paint.Paint;
 import javafx.stage.Stage;
 import javafx.animation.AnimationTimer;
 

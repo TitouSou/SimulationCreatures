@@ -1,8 +1,5 @@
 package creature;
 
-import moteur.Link;
-import moteur.Node;
-
 import java.util.ArrayList;
 
 public class Position {

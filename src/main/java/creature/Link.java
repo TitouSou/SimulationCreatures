@@ -1,4 +1,4 @@
-package moteur;
+package creature;
 
 public class Link {
     private Node node1;

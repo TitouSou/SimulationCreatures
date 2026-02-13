@@ -5,4 +5,6 @@ module moteur {
 
     opens moteur to javafx.fxml;
     exports moteur;
+    exports creature;
+    opens creature to javafx.fxml;
 }
