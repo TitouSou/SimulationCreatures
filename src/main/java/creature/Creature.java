@@ -1,5 +1,6 @@
 package creature;
 
+import fluide.Water;
 import math.Vec2;
 
 import java.util.ArrayList;
@@ -16,8 +17,29 @@ import java.util.List;
  */
 public class Creature {
 
-    /** Raideur des « muscles » qui tirent chaque node vers sa cible. */
-    private static final double DEFAULT_MUSCLE_STIFFNESS = 20.0;
+    /**
+     * Marge de raideur musculaire au-dessus du strict nécessaire.
+     *
+     * <p>Un ensemble node + muscle se comporte comme un ressort, de pulsation propre
+     * √k. Pour que la créature <b>suive</b> une pose qui change à la fréquence f, il faut
+     * √k > 2πf, soit k > (2πf)². En dessous, les muscles sont toujours en retard d'une
+     * pose : la créature s'agite sur place et n'avance plus. C'est le piège qui rendait
+     * le nageur dix fois trop lent — augmenter la fréquence sans augmenter la raideur
+     * <i>ralentit</i> la créature.
+     */
+    private static final double MUSCLE_STIFFNESS_MARGIN = 2.0;
+
+    /**
+     * Fréquence au-delà de laquelle on cesse de raidir les muscles.
+     *
+     * <p>Double rôle. Physiquement, un muscle a une vitesse de contraction limite : une
+     * créature qui bat trop vite ne suit plus sa propre pose, et elle est pénalisée —
+     * c'est le comportement attendu. Numériquement, la raideur nécessaire au-delà ferait
+     * diverger l'intégrateur explicite (mesuré : stable jusqu'à 20 Hz, divergent à 50 Hz
+     * sans ce plafond). Une créature générée aléatoirement ne peut donc pas casser la
+     * simulation en battant des nageoires trop vite.
+     */
+    public static final double MAX_MUSCLE_FREQUENCY = 20.0;
 
     private final List<Node> nodes;
     private final List<Link> links;
@@ -30,9 +52,16 @@ public class Creature {
     /** Durée pendant laquelle une pose est visée, en <b>secondes</b>. */
     private final double poseDuration;
 
+    private final double totalMass;
+
     private double poseTimer;
     private int poseIndex;
-    private double muscleStiffness = DEFAULT_MUSCLE_STIFFNESS;
+    /**
+     * Raideur des muscles, en 1/s². Exprimée par unité de masse : c'est une accélération
+     * par unité d'écart à la pose, donc un node lourd est tiré aussi vite qu'un node
+     * léger. Calée par défaut sur le rythme de la créature.
+     */
+    private double muscleStiffness;
 
     public Creature(List<Node> nodes, List<Link> links, double poseDuration, List<Pose> poses) {
         if (nodes.isEmpty()) {
@@ -55,6 +84,13 @@ public class Creature {
         this.links = new ArrayList<>(links);
         this.poses = List.copyOf(poses);
         this.poseDuration = poseDuration;
+        double mass = 0;
+        for (Node n : this.nodes) {
+            mass += n.getMass();
+        }
+        this.totalMass = mass;
+        double trackedFrequency = Math.min(getCycleFrequency(), MAX_MUSCLE_FREQUENCY);
+        this.muscleStiffness = MUSCLE_STIFFNESS_MARGIN * Math.pow(2 * Math.PI * trackedFrequency, 2);
         this.nodesView = Collections.unmodifiableList(this.nodes);
         this.linksView = Collections.unmodifiableList(this.links);
     }
@@ -62,16 +98,21 @@ public class Creature {
     /**
      * Avance la créature d'un pas de simulation.
      *
-     * @param dt                durée du pas, en secondes
-     * @param velocityRetained  fraction de vitesse conservée après une seconde (viscosité du milieu)
-     * @param constraintPasses  nombre de passes de résolution des contraintes
+     * <p>L'ordre compte : les forces musculaires déforment la créature, la traînée traduit
+     * cette déformation en interaction avec l'eau, l'intégration applique le tout, puis les
+     * contraintes remettent les longueurs en ordre.
+     *
+     * @param dt               durée du pas, en secondes
+     * @param water            le milieu
+     * @param constraintPasses nombre de passes de résolution des contraintes
      */
-    public void update(double dt, double velocityRetained, int constraintPasses) {
+    public void update(double dt, Water water, int constraintPasses) {
         advancePoseTimer(dt);
         applyMuscleForces();
+        applyFluidForces(water);
 
         for (Node n : nodes) {
-            n.integrate(dt, velocityRetained);
+            n.integrate(dt);
         }
 
         for (int pass = 0; pass < constraintPasses; pass++) {
@@ -97,20 +138,52 @@ public class Creature {
     /**
      * Tire chaque node vers sa cible dans la pose courante.
      *
-     * <p>Les cibles sont calées sur le centre de masse actuel de la créature. Comme les
-     * offsets d'une pose ont une somme nulle, la somme des forces appliquées ici est nulle
-     * elle aussi : les muscles déforment la créature mais ne la déplacent pas directement.
+     * <p>Les cibles sont calées sur le centre de masse actuel de la créature, et la
+     * résultante des forces est explicitement retirée avant application. La somme des
+     * forces musculaires est donc rigoureusement nulle : les muscles déforment la créature
+     * mais ne peuvent pas la déplacer. Tout déplacement doit venir de l'eau.
+     *
+     * <p>Retirer la résultante plutôt que compter sur la géométrie de la pose rend la
+     * garantie valable quelles que soient les masses des nodes — ce qui comptera le jour
+     * où une créature générée aléatoirement aura des nodes de tailles différentes.
      */
     private void applyMuscleForces() {
         Pose target = poses.get(poseIndex);
         Vec2 center = centerOfMass();
 
+        double sumFx = 0;
+        double sumFy = 0;
         for (int i = 0; i < nodes.size(); i++) {
             Node n = nodes.get(i);
             Vec2 offset = target.offset(i);
-            double dx = center.x() + offset.x() - n.getX();
-            double dy = center.y() + offset.y() - n.getY();
-            n.addForce(dx * muscleStiffness, dy * muscleStiffness);
+            double strength = muscleStiffness * n.getMass();
+            sumFx += (center.x() + offset.x() - n.getX()) * strength;
+            sumFy += (center.y() + offset.y() - n.getY()) * strength;
+        }
+
+        for (int i = 0; i < nodes.size(); i++) {
+            Node n = nodes.get(i);
+            Vec2 offset = target.offset(i);
+            double strength = muscleStiffness * n.getMass();
+            double share = n.getMass() / totalMass;
+            n.addForce((center.x() + offset.x() - n.getX()) * strength - sumFx * share,
+                       (center.y() + offset.y() - n.getY()) * strength - sumFy * share);
+        }
+    }
+
+    /**
+     * Traînée de chaque node (isotrope) et de chaque link (anisotrope).
+     *
+     * <p>Seule la seconde permet de nager ; la première évite qu'une créature très
+     * compacte glisse dans l'eau comme dans le vide.
+     */
+    private void applyFluidForces(Water water) {
+        double density = water.getDensity();
+        for (Node n : nodes) {
+            n.addDrag(density);
+        }
+        for (Link l : links) {
+            l.addDrag(density);
         }
     }
 
@@ -122,14 +195,22 @@ public class Creature {
         }
     }
 
+    /** Centre de masse, pondéré par la masse des nodes. C'est lui qui mesure le déplacement réel. */
     public Vec2 centerOfMass() {
         double cx = 0;
         double cy = 0;
         for (Node n : nodes) {
-            cx += n.getX();
-            cy += n.getY();
+            cx += n.getX() * n.getMass();
+            cy += n.getY() * n.getMass();
         }
-        return new Vec2(cx / nodes.size(), cy / nodes.size());
+        return new Vec2(cx / totalMass, cy / totalMass);
+    }
+
+    public double getTotalMass() { return totalMass; }
+
+    /** Nombre de cycles de poses complets par seconde. */
+    public double getCycleFrequency() {
+        return 1.0 / (poseDuration * poses.size());
     }
 
     public void nextPose() {

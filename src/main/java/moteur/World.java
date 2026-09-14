@@ -1,6 +1,7 @@
 package moteur;
 
 import creature.Creature;
+import fluide.Water;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,11 +26,7 @@ public class World {
     /** Au-delà, on arrête de rattraper le retard plutôt que de bloquer sur une boucle infinie. */
     private static final double MAX_CATCH_UP = 0.25;
 
-    /**
-     * Fraction de vitesse qu'un node conserve après une seconde.
-     * C'est la viscosité du milieu : proche de 0 = eau très épaisse, proche de 1 = vide.
-     */
-    private double velocityRetained = 0.05;
+    private final Water water = new Water();
 
     private int constraintPasses = 3;
 
@@ -58,7 +55,7 @@ public class World {
     /** Un pas de simulation. À appeler directement pour une simulation sans affichage. */
     public void update(double dt) {
         for (Creature creature : creatures) {
-            creature.update(dt, velocityRetained, constraintPasses);
+            creature.update(dt, water, constraintPasses);
         }
         elapsedTime += dt;
     }
@@ -67,14 +64,8 @@ public class World {
 
     public double getElapsedTime() { return elapsedTime; }
 
-    public double getVelocityRetained() { return velocityRetained; }
-
-    public void setVelocityRetained(double velocityRetained) {
-        if (velocityRetained <= 0 || velocityRetained > 1) {
-            throw new IllegalArgumentException("La fraction de vitesse conservée doit être dans ]0, 1] : " + velocityRetained);
-        }
-        this.velocityRetained = velocityRetained;
-    }
+    /** Le milieu aquatique. */
+    public Water getWater() { return water; }
 
     public int getConstraintPasses() { return constraintPasses; }
 

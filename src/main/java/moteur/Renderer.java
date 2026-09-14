@@ -14,6 +14,7 @@ public class Renderer {
     private static final Color LINK_COLOR = Color.BLACK;
     private static final Color NODE_COLOR = Color.RED;
 
+
     private final GraphicsContext gc;
     private final Camera camera;
 
