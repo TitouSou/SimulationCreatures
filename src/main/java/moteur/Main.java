@@ -3,143 +3,93 @@ package moteur;
 import creature.Creature;
 import creature.Link;
 import creature.Node;
-import creature.Position;
+import creature.Pose;
+import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.StackPane;
-import javafx.scene.paint.Color;
 import javafx.stage.Stage;
-import javafx.animation.AnimationTimer;
 
 import java.util.ArrayList;
+import java.util.List;
 
+/**
+ * Point d'entrée JavaFX : construit le monde, branche les entrées souris et fait tourner
+ * la boucle. Toute la physique vit dans {@link World} et {@link Creature}.
+ */
 public class Main extends Application {
 
-    private double lastX, lastY;
+    private static final double WINDOW_WIDTH = 1280;
+    private static final double WINDOW_HEIGHT = 720;
+
+    private double lastMouseX;
+    private double lastMouseY;
 
     @Override
     public void start(Stage stage) {
-        Canvas canvas = new Canvas(Game.width, Game.height);
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        final long[] timeStart = {System.currentTimeMillis()};
+        World world = new World();
+        world.add(createDemoCreature());
 
-        // Créature : nodes de base
-        ArrayList<Node> creatureNodes = new ArrayList<>();
-        creatureNodes.add(new Node(0, 40));    // racine
-        creatureNodes.add(new Node(-45, 0));
-        creatureNodes.add(new Node(45, 0));
+        Canvas canvas = new Canvas(WINDOW_WIDTH, WINDOW_HEIGHT);
+        Camera camera = new Camera(WINDOW_WIDTH, WINDOW_HEIGHT);
+        Renderer renderer = new Renderer(canvas.getGraphicsContext2D(), camera);
 
-        ArrayList<Link> creatureLinks = new ArrayList<>();
-        creatureLinks.add(new Link(creatureNodes.get(0), creatureNodes.get(1)));
-        creatureLinks.add(new Link(creatureNodes.get(0), creatureNodes.get(2)));
+        installMouseControls(canvas, camera);
 
-        // Pose 1 : forme actuelle
-        Position position1 = new Position(creatureNodes);
-
-        // Pose 2 : autre forme (par ex. bras vers le haut)
-        ArrayList<Node> pose2Nodes = new ArrayList<>();
-        pose2Nodes.add(new Node(0, 40));    // racine même place
-        pose2Nodes.add(new Node(-30, -30));
-        pose2Nodes.add(new Node(30, -30));
-        Position position2 = new Position(pose2Nodes);
-
-        ArrayList<Position> positions = new ArrayList<>();
-        positions.add(position1);
-        positions.add(position2);
-
-        Creature creature = new Creature(creatureNodes, creatureLinks, 2000, positions);
-        Game.creatures.add(creature);
-
-        // Drag caméra
-        canvas.setOnMousePressed(e -> {
-            lastX = e.getX();
-            lastY = e.getY();
-        });
-
-        canvas.setOnMouseDragged(e -> {
-            double dx = (lastX - e.getX()) / Camera.zoom;
-            double dy = (e.getY() - lastY) / Camera.zoom;
-            Camera.move(dx, dy);
-            lastX = e.getX();
-            lastY = e.getY();
-        });
-
-        // Zoom
-        canvas.setOnScroll(e -> {
-            if (e.getDeltaY() > 0) Camera.zoom(1.1);
-            else Camera.zoom(0.9);
-        });
-
-        // Boucle de rendu
         new AnimationTimer() {
-            long lastTime = System.nanoTime();
+            private long lastTime = -1;
+
             @Override
             public void handle(long now) {
-                gc.clearRect(0, 0, Game.width, Game.height);
-                gc.setFill(Color.RED);
-
-                double dt = (now - lastTime) / 1_000_000_000.0;
+                if (lastTime < 0) {
+                    lastTime = now; // première frame : aucun temps écoulé à rattraper
+                }
+                double elapsed = (now - lastTime) / 1_000_000_000.0;
                 lastTime = now;
 
-                for (Creature creature : Game.creatures) {
-
-                    // Changer de pose quand le timer est écoulé
-                    if (System.currentTimeMillis() - timeStart[0] > creature.timer) {
-                        creature.nextPosition();
-                        timeStart[0] = System.currentTimeMillis();
-                    }
-
-                    // muscles vers la pose
-                    creature.updateToTarget(dt);
-
-                    // Mise à jour des vitesses
-                    for (Node n : creature.nodes) {
-                        n.addSpeed();
-                    }
-
-                    // Corrige l'erreur des distances des links
-                    for (int k = 0; k < 3; k++) {
-                        for (Link l : creature.links) {
-                            l.correctLength();
-                        }
-                    }
-
-                    // collisions entre nodes de la créature
-                    double worldSize = 25;
-                    double radius = worldSize / 2;
-                    for (int i = 0; i < creature.nodes.size(); i++) {
-                        for (int j = i + 1; j < creature.nodes.size(); j++) {
-                            creature.nodes.get(i).collide(creature.nodes.get(j), radius);
-                        }
-                    }
-
-                    // Affiche les links
-                    double LinkWorldSize = 10;
-                    double linkSize = LinkWorldSize * Camera.zoom;
-                    gc.setLineWidth(linkSize);
-                    for (Link l : creature.links) {
-                        Node node1 = Camera.convert(l.getNode1().getX(), l.getNode1().getY());
-                        Node node2 = Camera.convert(l.getNode2().getX(), l.getNode2().getY());
-                        gc.strokeLine(node1.getX(), node1.getY(), node2.getX(), node2.getY());
-                    }
-
-                    // Affiche les nodes
-                    for (Node n : creature.nodes) {
-                        Node screen = Camera.convert(n.getX(), n.getY());
-                        double size = worldSize * Camera.zoom; // taille en pixels écran
-                        gc.fillOval(screen.getX() - size / 2, screen.getY() - size / 2, size, size);
-                    }
-                }
-
-
-
+                world.advance(elapsed);
+                renderer.render(world);
             }
         }.start();
 
+        stage.setTitle("Simulation de créatures aquatiques");
         stage.setScene(new Scene(new StackPane(canvas)));
         stage.show();
+    }
+
+    private void installMouseControls(Canvas canvas, Camera camera) {
+        canvas.setOnMousePressed(e -> {
+            lastMouseX = e.getX();
+            lastMouseY = e.getY();
+        });
+
+        canvas.setOnMouseDragged(e -> {
+            camera.move((lastMouseX - e.getX()) / camera.getZoom(),
+                        (e.getY() - lastMouseY) / camera.getZoom());
+            lastMouseX = e.getX();
+            lastMouseY = e.getY();
+        });
+
+        canvas.setOnScroll(e -> camera.zoomBy(e.getDeltaY() > 0 ? 1.1 : 0.9));
+    }
+
+    /** Petite créature de démonstration : un triangle qui replie et déplie ses deux bras. */
+    private static Creature createDemoCreature() {
+        List<Node> nodes = new ArrayList<>();
+        nodes.add(new Node(0, 40));
+        nodes.add(new Node(-45, 0));
+        nodes.add(new Node(45, 0));
+
+        List<Link> links = new ArrayList<>();
+        links.add(new Link(nodes.get(0), nodes.get(1)));
+        links.add(new Link(nodes.get(0), nodes.get(2)));
+
+        List<Pose> poses = List.of(
+                Pose.fromNodes(nodes),
+                Pose.of(0, 40, -30, -30, 30, -30));
+
+        return new Creature(nodes, links, 2.0, poses);
     }
 
     public static void main(String[] args) {
