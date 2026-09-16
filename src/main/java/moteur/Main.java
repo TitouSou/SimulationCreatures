@@ -27,9 +27,9 @@ public class Main extends Application {
 
         // Créature : nodes de base
         ArrayList<Node> creatureNodes = new ArrayList<>();
-        creatureNodes.add(new Node(0, 40));    // racine
-        creatureNodes.add(new Node(-45, 0));
-        creatureNodes.add(new Node(45, 0));
+        creatureNodes.add(new Node(40, 0));    // racine
+        creatureNodes.add(new Node(0, -45));
+        creatureNodes.add(new Node(0, 45));
 
         ArrayList<Link> creatureLinks = new ArrayList<>();
         creatureLinks.add(new Link(creatureNodes.get(0), creatureNodes.get(1)));
@@ -40,9 +40,9 @@ public class Main extends Application {
 
         // Pose 2 : autre forme (par ex. bras vers le haut)
         ArrayList<Node> pose2Nodes = new ArrayList<>();
-        pose2Nodes.add(new Node(0, 40));    // racine même place
+        pose2Nodes.add(new Node(40, 0));    // racine même place
         pose2Nodes.add(new Node(-30, -30));
-        pose2Nodes.add(new Node(30, -30));
+        pose2Nodes.add(new Node(-30, 30));
         Position position2 = new Position(pose2Nodes);
 
         ArrayList<Position> positions = new ArrayList<>();
@@ -51,6 +51,9 @@ public class Main extends Application {
 
         Creature creature = new Creature(creatureNodes, creatureLinks, 2000, positions);
         Game.creatures.add(creature);
+        for (int i = 0; i < 10; i++) {
+            Game.creatures.add(creature.mutation());
+        }
 
         // Drag caméra
         canvas.setOnMousePressed(e -> {

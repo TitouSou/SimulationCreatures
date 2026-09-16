@@ -51,4 +51,11 @@ public class Link {
     public Node getNode1() {return node1;}
     public Node getNode2() {return node2;}
 
+    public double getLength() {return length;}
+
+    public double getWantedLength() {return wantedLength;}
+
+    public void setWantedLength(double wantedLength) {
+        this.wantedLength = wantedLength;
+    }
 }

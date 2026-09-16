@@ -3,7 +3,7 @@ package creature;
 import java.util.ArrayList;
 
 public class Position {
-    private ArrayList<Node> relativeNodes; // offsets par rapport au node 0
+    public ArrayList<Node> relativeNodes; // offsets par rapport au node 0
 
     public Position(ArrayList<Node> baseNodes) {
         this.relativeNodes = new ArrayList<>();
