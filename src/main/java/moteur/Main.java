@@ -34,7 +34,15 @@ public class Main extends Application {
     @Override
     public void start(Stage stage) {
         World world = new World();
-        world.add(createSwimmer());
+        Creature swimmer = createSwimmer();
+        world.add(swimmer);
+
+        // dix mutants du nageur, décalés vers le bas pour qu'on les distingue
+        for (int i = 0; i < 10; i++) {
+            Creature mutant = swimmer.mutation();
+            mutant.translate(0, -150 * (i + 1));
+            world.add(mutant);
+        }
 
         Canvas canvas = new Canvas(WINDOW_WIDTH, WINDOW_HEIGHT);
         Camera camera = new Camera(WINDOW_WIDTH, WINDOW_HEIGHT);
