@@ -12,9 +12,9 @@ public class Generation {
     {
         this.numeroGen = numeroGen;
         this.nbCreatures = creatures.size() / 2;
-        this.creatures = creatures;
+        // copie : la génération ne doit pas partager la liste de l'appelant
         for (Creature creature : creatures) {
-            creatures.add(creature);
+            this.creatures.add(creature);
         }
     }
 }
